@@ -176,6 +176,7 @@ void ShadowMapping::RenderDepthMap()
 	// Basically a view matrix from the position of the light. Moves everything from world space to light space. Light is pointing towards the camera but the shadow changes as the light direction changes
 	// TODO: Create an offset around the camera. So that we don't get a lot that is behind the camera
 	lightView = Matrix4x4::CreateLookAtMatrix_LeftHanded(lightPos, target, Vector3(0, 1, 0));
+	// We calculate the lightSpace as its one computation per draw call but if we do it on GPU it would happen on per vertex basis
 	lightSpace = lightProj * lightView;
 
 	// Creates an orthographic view of the scene being rendered throught the light. As we are applying directional light we use ortho graphic projection because all objects recieve same amount of light hence should cast some shadows.

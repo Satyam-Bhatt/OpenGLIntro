@@ -18,6 +18,7 @@ uniform mat4 lightSpace = mat4(1.0);
 void main()
 {
 	UV = aUV;
+	// Converting the vertex position in light space -> where it would be with respect to the light in the scene
 	fragPosLightSpace = lightSpace * model * vec4(aPos, 1.0); // TODO:What???
 	vec4 pos = projection * view * model * vec4(aPos, 1.0);
 	gl_Position = pos;
