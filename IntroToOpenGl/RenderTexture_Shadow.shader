@@ -19,7 +19,7 @@ void main()
 {
 	UV = aUV;
 	// Converting the vertex position in light space -> where it would be with respect to the light in the scene
-	fragPosLightSpace = lightSpace * model * vec4(aPos, 1.0); // TODO:What???
+	fragPosLightSpace = lightSpace * model * vec4(aPos, 1.0);
 	vec4 pos = projection * view * model * vec4(aPos, 1.0);
 	gl_Position = pos;
 }
@@ -37,31 +37,43 @@ uniform sampler2D myTexture;
 uniform vec4 tillingOffset= vec4(1.0, 1.0, 1.0, 1.0);
 uniform sampler2D shadowMap;
 
-// TODO: What???
+// 
 float CalcShadow(vec4 posLS)
 {
-	vec3 p = posLS.xyz / posLS.w;   // for ortho, w is 1, but this keeps it general
-	p = p * 0.5 + 0.5;              // -1..1 -> 0..1
+	// Converting Homogenous coordinates to cartesian coordinates
+	// When we are using orthographic projection matrix for directional light, w is 1 but this is a general case for other lights as well
+	vec3 p = posLS.xyz / posLS.w;   
+	// Converts the CVV from -1 - 1 to 0 - 1
+	p = p * 0.5 + 0.5;              
 
-	if (p.z > 1.0) return 0.0;      // beyond the light's far plane: lit
+	// Outside the CVV so don't compute
+	if (p.z > 1.0) return 0.0;      
 
+	// As the shadow map was created in clip space we can sample that texture the same way.
+	// Here we sample it and get the depth value in that pixel
 	float closest = texture(shadowMap, p.xy).r;
+	// Then we compare if the z value of p is more than the the value we got from the texture
+	// If it is that means p is in the shadow or being overlapped by anything, and if it less than the closest that means there is nothing in front of it and should be rendered normally
+	// - 0.005 is just for some delta // TODO: Confirm
 	return (p.z - 0.005 > closest) ? 1.0 : 0.0;
 }
 
-// TODO: More expensive probably a cheaper billenear would be better
+// More expensive
 float CalcShadowPCF(vec4 posLS)
 {
-	vec3 p = posLS.xyz / posLS.w;
+	vec3 p = posLS.xyz / posLS.w; // Same as above
 	p = p * 0.5 + 0.5;
 
-	// Outside the light's frustum: lit
-	if (p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0 || p.z > 1.0)
-		return 0.0;
+	// Outside the CVV so don't compute
+	if (p.z > 1.0) return 0.0; 
 
+	// TODO: Texel Size Calculate
+	// Probably takes the highest mipmap so that we can do 1/totalX and 1/totalY pixels and see how much of they are part of one
 	vec2 texelSize = 1.0 / vec2(textureSize(shadowMap, 0));
 	float shadow = 0.0;
 
+	// sampling the texture from one unit * texelSize right left up down center diagonally
+	// Adding the value of the shadow in all those areas to take up an average at the end
 	for (int x = -1; x <= 1; x++)
 	{
 		for (int y = -1; y <= 1; y++)
@@ -71,7 +83,7 @@ float CalcShadowPCF(vec4 posLS)
 		}
 	}
 
-	return shadow / 25.0;
+	return shadow / 10.0;
 }
 
 void main()
