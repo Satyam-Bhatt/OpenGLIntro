@@ -89,7 +89,8 @@ float CalcShadowPCF(vec4 posLS)
 void main()
 {
 	vec2 uv = UV * vec2(tillingOffset.x, tillingOffset.y) + vec2(tillingOffset.z, tillingOffset.w);
-	float shadow = CalcShadowPCF(fragPosLightSpace); // TODO: What???
+	// Gives 1 when object is in shadow and 0 when it is not
+	float shadow = CalcShadowPCF(fragPosLightSpace); 
 	FragColor = color * texture(myTexture, uv);
 	FragColor *= (1.0 - shadow); // TODO: What???
 }
