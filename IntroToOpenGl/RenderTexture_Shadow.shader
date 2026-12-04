@@ -92,5 +92,5 @@ void main()
 	// Gives 1 when object is in shadow and 0 when it is not
 	float shadow = CalcShadowPCF(fragPosLightSpace); 
 	FragColor = color * texture(myTexture, uv);
-	FragColor *= (1.0 - shadow); // TODO: What???
+	FragColor *= (1.0 - shadow); // TODO: What??? Emergency
 }
