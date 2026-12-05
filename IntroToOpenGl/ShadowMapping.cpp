@@ -117,16 +117,29 @@ void ShadowMapping::ImGuiRender(GLFWwindow* window)
 		ImGuiWindowFlags_AlwaysAutoResize);
 
 	ImGui::Text("Welcome to my leap to shadow mapping");
-	ImGui::DragFloat3("light Position", &lightDir.x, 0.005f);
-	ImGui::DragFloat("Test", &renderArea, 0.005f);
-	ImGui::DragFloat("LeftRightBound", &leftRightBound, 0.005f);
-	ImGui::DragFloat("Near Clip", &nearClip, 0.005f);
-	ImGui::DragFloat("Far Clip", &farClip, 0.5f);
+	ImGui::Text("Hold RMB and use WASDQE to move around the scene");
+	ImGui::Separator();
+
+	ImGui::Text("Light Settings");
+	ImGui::DragFloat3("Light Direction", &lightDir.x, 0.005f);
+
+	ImGui::SetNextItemWidth(75);
+	ImGui::DragFloat("Distance", &renderArea, 0.05f, 1.0f, 200.0f);
+	ImGui::SameLine();
+	ImGui::SetNextItemWidth(75);
+	ImGui::DragFloat("Box Size", &leftRightBound, 0.05f, 1.0f, 200.0f);
+	
+	float clip[2] = { nearClip, farClip };
+	if (ImGui::DragFloat2("Near / Far Clip", clip, 0.1f, 0.01f, 500.0f))
+	{
+		nearClip = clip[0];
+		farClip = clip[1];
+	}
 
 	ImGui::End();
 
 	ImGui::Begin("Shadow Map Debug");
-	ImGui::Image((ImTextureID)(intptr_t)depthTex.ID, ImVec2(256, 256), ImVec2(0, 1), ImVec2(1, 0)); // TODO: How works
+	ImGui::Image((ImTextureID)(intptr_t)depthTex.ID, ImVec2(256, 256), ImVec2(0, 1), ImVec2(1, 0));
 	ImGui::End();
 }
 
@@ -261,7 +274,6 @@ void ShadowMapping::OnScroll(float xOffset, float yOffset)
 {
 }
 
-// TODO: Add Clean
 void ShadowMapping::Exit()
 {
 	glDisable(GL_DEPTH_TEST);
