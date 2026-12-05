@@ -601,6 +601,8 @@
     <None Include="RenderTexture_Shadow.shader">
       <Filter>Shader\CommonShaders</Filter>
     </None>
-    <None Include="RenderSingleColor_Shadow.shader" />
+    <None Include="RenderSingleColor_Shadow.shader">
+      <Filter>Shader\CommonShaders</Filter>
+    </None>
   </ItemGroup>
 </Project>

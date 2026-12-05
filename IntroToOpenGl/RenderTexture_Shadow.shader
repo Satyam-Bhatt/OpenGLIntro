@@ -68,17 +68,19 @@ float CalcShadowPCF(vec4 posLS)
 	if (p.z > 1.0) return 0.0; 
 
 	// TODO: Texel Size Calculate
-	// Probably takes the highest mipmap so that we can do 1/totalX and 1/totalY pixels and see how much of they are part of one
+	// Probably takes the highest mipmap so that we can do 1/totalX and 1/totalY pixels to get the size of one texel
 	vec2 texelSize = 1.0 / vec2(textureSize(shadowMap, 0));
 	float shadow = 0.0;
 
 	// sampling the texture from one unit * texelSize right left up down center diagonally
 	// Adding the value of the shadow in all those areas to take up an average at the end
+	// This just blurs the final output rather than having a hard output
 	for (int x = -1; x <= 1; x++)
 	{
 		for (int y = -1; y <= 1; y++)
 		{
 			float closest = texture(shadowMap, p.xy + vec2(x, y) * texelSize).r;
+			// Same thing as above
 			shadow += (p.z - 0.005 > closest) ? 1.0 : 0.0;
 		}
 	}
@@ -90,7 +92,10 @@ void main()
 {
 	vec2 uv = UV * vec2(tillingOffset.x, tillingOffset.y) + vec2(tillingOffset.z, tillingOffset.w);
 	// Gives 1 when object is in shadow and 0 when it is not
+	// As this takes an average we get a value between 0 and 1
 	float shadow = CalcShadowPCF(fragPosLightSpace); 
 	FragColor = color * texture(myTexture, uv);
-	FragColor *= (1.0 - shadow); // TODO: What??? Emergency
+	// Darken the color by multiplying it with 1 - shadow
+	// We do 1 - shadow because currently we are returning 1 when the pixel is in shadow so need to reverse it in order to darken the color
+	FragColor *= (1.0 - shadow); 
 }
