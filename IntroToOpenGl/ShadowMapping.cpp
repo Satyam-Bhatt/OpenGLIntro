@@ -176,15 +176,31 @@ void ShadowMapping::RenderDepthMap()
 	// Basically a view matrix from the position of the light. Moves everything from world space to light space. Light is pointing towards the camera but the shadow changes as the light direction changes
 	// TODO: Create an offset around the camera. So that we don't get a lot that is behind the camera
 	lightView = Matrix4x4::CreateLookAtMatrix_LeftHanded(lightPos, target, Vector3(0, 1, 0));
-	// We calculate the lightSpace as its one computation per draw call but if we do it on GPU it would happen on per vertex basis
-	lightSpace = lightProj * lightView;
 
 	// Creates an orthographic view of the scene being rendered throught the light. As we are applying directional light we use ortho graphic projection because all objects recieve same amount of light hence should cast some shadows.
 	// We can change the bounds here to decide what gets shadows and what doesn't. This also decides how far the objects get shadow
 	// We use orthographic projection as in directional light all the light rays are parallel to each other.
 	lightProj = Matrix4x4::CreateProjectionMatrixSymmetric_ORTHO_LeftHanded(leftRightBound, leftRightBound, nearClip, farClip); 
+	
+	// We calculate the lightSpace as its one computation per draw call but if we do it on GPU it would happen on per vertex basis
+	lightSpace = lightProj * lightView;
 
-	// TODO: experiment with default values
+	// The viewport is global GL state and maps NDC (-1..1) onto the currently bound framebuffer.
+	// The shadow map is SHADOW_W x SHADOW_H, so the viewport must cover all of it (origin 0,0).
+	// Otherwise the light's -1..1 range wouldn't match the 0..1 UV range the main pass
+	// uses to look it up (p.xy * 0.5 + 0.5).
+	//
+	// The depth FBO is its own framebuffer, so the screen's leftPanel offset never applies here.
+	//
+	// The shadow map doesn't have to match the window size, and shouldn't:
+	// - Shadow sharpness is (ortho box size / texture resolution), not window size.
+	//   A small window would give a blocky shadow map.
+	// - Our ortho box is square. A window-shaped texture would stretch it,
+	//   making texels non-square (blurrier in one direction).
+	// - A window-sized texture would have to be recreated and re-attached on every resize.
+	// The map is indexed by light-space position (write with the light's NDC as the pixel
+	// position, read with the same NDC as UV), so the screen never enters into it.
+	// Screen-sized textures only make sense for screen-space techniques (SSAO, G-buffers, post-processing).
 	glViewport(0, 0, SHADOW_W, SHADOW_H);
 	glBindFramebuffer(GL_FRAMEBUFFER, depthFBO);
 	glClear(GL_DEPTH_BUFFER_BIT);
@@ -257,25 +273,35 @@ void ShadowMapping::Exit()
 		m.CleanUp();
 
 	tex.Unbind();
+	tex.Delete();
 	depthTex.Unbind();
+	depthTex.Delete();
+
+	if (depthFBO != 0)
+	{
+		glDeleteFramebuffers(1, &depthFBO);
+		depthFBO = 0; 
+	}
 
 	transforms.clear();
 
 	cam.Cleanup();
-	onWindowResize.unsubscribe(token);
-	token = 0;
+
+	if (token != 0)
+	{
+		onWindowResize.unsubscribe(token);
+		token = 0;
+	}
 
 	model = projection = view = Matrix4x4::Identity();
 
-	// Shadow
-	glDeleteFramebuffers(1, &depthFBO);
-	depthFBO = 0;
 	depthShader.Dispose();
-	lightView = lightProj = lightProj = Matrix4x4::Identity();
+	lightView = lightSpace = lightProj = Matrix4x4::Identity();
 	lightDir = Vector3(-0.5f, -1.0f, -0.3f);
+	renderArea = 20.0f;      // match your header default
 	leftRightBound = 20.0f;
-	nearClip = 1;
-	farClip = 100;
+	nearClip = 1.0f;
+	farClip = 100.0f;
 }
 
 ShadowMapping* ShadowMapping::GetInstance()

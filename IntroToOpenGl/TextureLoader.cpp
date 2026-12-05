@@ -92,7 +92,7 @@ TextureLoader::TextureLoader()
 {
 }
 
-// TODO: Verify
+// Create a texture of format GL_DEPTH_COMPONENT24. This can be used for depth textures.
 void TextureLoader::CreateDepth(float width, float height, const TextureProperties& texProp)
 {
 	glGenTextures(1, &ID);
