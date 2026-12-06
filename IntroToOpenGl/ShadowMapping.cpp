@@ -87,7 +87,7 @@ void ShadowMapping::AddCubeTransform()
 void ShadowMapping::AddSphereTransform()
 {
 	Transform t;
-	t.position = Vector3(0, 0, 10);
+	t.position = Vector3(0, 0, 0);
 	t.rotation = Vector3(0, 0, 0);
 	t.scale = Vector3(1, 1, 1);
 	t.color = Vector4(1, 0, 0, 1);
