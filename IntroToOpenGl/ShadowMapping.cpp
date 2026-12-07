@@ -136,6 +136,12 @@ void ShadowMapping::ImGuiRender(GLFWwindow* window)
 		farClip = clip[1];
 	}
 
+	ImGui::Spacing();
+	ImGui::Text("SPOT");
+	ImGui::DragFloat("Spot Degree", &spotOuterDeg, 0.05f);
+	ImGui::DragFloat3("Spot Direction", &spotDir.x, 0.05f);
+	ImGui::DragFloat3("Spot Position", &spotPos.x, 0.05f);
+
 	ImGui::End();
 
 	ImGui::Begin("Shadow Map Debug");
@@ -194,6 +200,16 @@ void ShadowMapping::RenderDepthMap()
 	// We can change the bounds here to decide what gets shadows and what doesn't. This also decides how far the objects get shadow
 	// We use orthographic projection as in directional light all the light rays are parallel to each other.
 	lightProj = Matrix4x4::CreateProjectionMatrixSymmetric_ORTHO_LeftHanded(leftRightBound, leftRightBound, nearClip, farClip); 
+
+	//SPOT
+	float fov = spotOuterDeg * 2.0f * (PI / 180.0f);
+	lightProj = Matrix4x4::CreateProjectionMatrix_FOV_LeftHanded(fov, (float)viewportData.width, (float)viewportData.height, nearClip, farClip);
+
+	Vector3 d = spotDir.Normalize();
+	Vector3 up = fabs(d.y) > 0.99f ? Vector3(0, 0, 1) : Vector3(0, 1, 0); // TODO : WHat
+	// TODO: What is spotpos + d
+	lightView = Matrix4x4::CreateLookAtMatrix_LeftHanded(spotPos, spotPos + d, up);
+	// SPOT END //
 	
 	// We calculate the lightSpace as its one computation per draw call but if we do it on GPU it would happen on per vertex basis
 	lightSpace = lightProj * lightView;
