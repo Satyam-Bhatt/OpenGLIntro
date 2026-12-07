@@ -65,6 +65,5 @@ private:
 	float spotOuterDeg = 45;
 	Vector3 spotDir = Vector3(0.5f, -1.0f, -0.3f);
 	Vector3 spotPos = Vector3(1, 1, 1);
-
 };
 
