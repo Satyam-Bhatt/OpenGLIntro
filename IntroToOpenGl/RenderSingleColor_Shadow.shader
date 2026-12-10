@@ -10,6 +10,7 @@ layout(location = 2) in vec2 aUV;
 layout(location = 3) in vec4 aColor;
 
 out vec4 fragPosLightSpace;
+out vec3 worldPos;
 
 uniform mat4 model;
 uniform mat4 view;
