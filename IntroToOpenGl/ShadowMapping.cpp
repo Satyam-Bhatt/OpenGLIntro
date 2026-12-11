@@ -139,6 +139,7 @@ void ShadowMapping::ImGuiRender(GLFWwindow* window)
 	ImGui::Spacing();
 	ImGui::Text("SPOT");
 	ImGui::DragFloat("Spot Degree", &spotOuterDeg, 0.05f);
+	ImGui::DragFloat("Spot Degree IN", &spotInnerDeg, 0.05f);
 	ImGui::DragFloat3("Spot Direction", &spotDir.x, 0.05f);
 	ImGui::DragFloat3("Spot Position", &spotPos.x, 0.05f);
 
@@ -152,6 +153,10 @@ void ShadowMapping::ImGuiRender(GLFWwindow* window)
 void ShadowMapping::Render()
 {
 	RenderDepthMap();
+
+	// Why 2 are needed???
+	float cosOuter = cosf(spotOuterDeg * (PI / 180.0f));
+	float cosInner = cosf(spotInnerDeg * (PI / 180.0f));
 
 	view = cam.GetViewMatrix();
 
@@ -177,6 +182,11 @@ void ShadowMapping::Render()
 		shaders[t.shaderToUse].SetMat4_Custom("projection", projection.m);
 		shaders[t.shaderToUse].SetVec4("color", t.color);
 		shaders[t.shaderToUse].SetMat4_Custom("lightSpace", lightSpace.m);
+		shaders[t.shaderToUse].SetVec3("spotPos", spotPos);
+		shaders[t.shaderToUse].SetVec3("spotDir", spotDir.Normalize());
+		shaders[t.shaderToUse].SetVec3("lightDir", lightDir.Normalize());
+		shaders[t.shaderToUse].SetFloat("cosInner", cosInner);
+		shaders[t.shaderToUse].SetFloat("cosOuter", cosOuter);
 		if (t.shaderToUse == 1)
 		{
 			shaders[t.shaderToUse].SetVec4("tillingOffset", t.tillingAndOffset);
@@ -191,7 +201,7 @@ void ShadowMapping::RenderDepthMap()
 	// We want to render shadows around the camera and move with it
 	Vector3 target = cam.CameraPosition;
 	// - lightDir * renderArea moves it back so that we can gather objects in front of the light. for example lightDir is (-0.5f, -1.0f, -0.3f) and renderArea is 20 so the final position is -(-10.0f, -20.0f, -6.0f). The negative sign makes it positive pushing it back in the postive direction as we are looking from above to down below. Target is added just move it with the camera
-	Vector3 lightPos = target - lightDir.Normalize() * renderArea;
+	lightPos = target - lightDir.Normalize() * renderArea;
 	// Basically a view matrix from the position of the light. Moves everything from world space to light space. Light is pointing towards the camera but the shadow changes as the light direction changes
 	// TODO: Create an offset around the camera. So that we don't get a lot that is behind the camera
 	lightView = Matrix4x4::CreateLookAtMatrix_LeftHanded(lightPos, target, Vector3(0, 1, 0));
@@ -203,7 +213,8 @@ void ShadowMapping::RenderDepthMap()
 
 	//SPOT
 	float fov = spotOuterDeg * 2.0f * (PI / 180.0f);
-	lightProj = Matrix4x4::CreateProjectionMatrix_FOV_LeftHanded(fov, (float)viewportData.width, (float)viewportData.height, nearClip, farClip);
+	// It is used to write on a square texture that is why the height and width is similar to that texture
+	lightProj = Matrix4x4::CreateProjectionMatrix_FOV_LeftHanded(fov, (float)SHADOW_W, (float)SHADOW_H, nearClip, farClip);
 
 	Vector3 d = spotDir.Normalize();
 	Vector3 up = fabs(d.y) > 0.99f ? Vector3(0, 0, 1) : Vector3(0, 1, 0); // TODO : WHat

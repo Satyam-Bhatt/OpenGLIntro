@@ -57,13 +57,15 @@ private:
 	Shader depthShader;
 	Matrix4x4 lightView, lightProj, lightSpace;
 	Vector3 lightDir = Vector3(-0.5f, -1.0f, -0.3f);
+	Vector3 lightPos = Vector3(0.0f, 0.0f, 0.0f);
 	float leftRightBound = 20.0f, nearClip = 1, farClip = 100;
 	float renderArea = 20;
 	void RenderDepthMap();
 
 	// SPOT
 	float spotOuterDeg = 45;
-	Vector3 spotDir = Vector3(0.5f, -1.0f, -0.3f);
-	Vector3 spotPos = Vector3(1, 1, 1);
+	float spotInnerDeg = 45;
+	Vector3 spotDir = Vector3(0, -1, 0.1);
+	Vector3 spotPos = Vector3(0, 6, 0);
 };
 

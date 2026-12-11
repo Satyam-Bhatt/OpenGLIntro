@@ -21,6 +21,7 @@ void main()
 {
 	// Converting the vertex position in light space -> where it would be with respect to the light in the scene
 	fragPosLightSpace = lightSpace * model * vec4(aPos, 1.0);
+	worldPos = model * vec4(aPos, 1.0);
 	vec4 pos = projection * view * model * vec4(aPos,1.0);
 	gl_Position = pos;
 }
@@ -34,6 +35,15 @@ out vec4 FragColor;
 
 uniform vec4 color;
 uniform sampler2D shadowMap;
+uniform vec3 spotPos;
+uniform vec3 spotDir;
+uniform vec3 lightDir;
+uniform float cosInner;
+uniform float cosOuter;
+
+float SpotFactor()
+{
+}
 
 // Returns 1.0 if the fragment is in shadow, 0.0 if lit.
 float CalcShadow(vec4 posLS)
