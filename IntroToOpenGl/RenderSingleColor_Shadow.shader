@@ -11,6 +11,7 @@ layout(location = 3) in vec4 aColor;
 
 out vec4 fragPosLightSpace;
 out vec3 worldPos;
+out vec3 worldNormal;
 
 uniform mat4 model;
 uniform mat4 view;
@@ -21,7 +22,8 @@ void main()
 {
 	// Converting the vertex position in light space -> where it would be with respect to the light in the scene
 	fragPosLightSpace = lightSpace * model * vec4(aPos, 1.0);
-	worldPos = model * vec4(aPos, 1.0);
+	worldNormal = mat3(transpose(inverse(model))) * aNormal;
+	worldPos = (model * vec4(aPos, 1.0)).xyz;
 	vec4 pos = projection * view * model * vec4(aPos,1.0);
 	gl_Position = pos;
 }
@@ -30,24 +32,41 @@ void main()
 #version 330 core
 
 in vec4 fragPosLightSpace;
+in vec3 worldPos;
+in vec3 worldNormal;
 
 out vec4 FragColor;
 
 uniform vec4 color;
 uniform sampler2D shadowMap;
+
 uniform vec3 spotPos;
 uniform vec3 spotDir;
-uniform vec3 lightDir;
 uniform float cosInner;
 uniform float cosOuter;
+uniform float spotRange; 
 
+// TODO: How this works
 float SpotFactor()
 {
+	vec3 toFrag = normalize(worldPos - spotPos);
+	float cosTheta = dot(toFrag, spotDir);          
+	return smoothstep(cosOuter, cosInner, cosTheta); // 0 outside, 1 in the core, soft in between
+}
+
+// TODO: How this works
+float Attenuation()
+{
+	float dist = length(worldPos - spotPos);
+	float a = clamp(1.0 - dist / spotRange, 0.0, 1.0);
+	return a * a;          // squared so it eases out instead of fading linearly
 }
 
 // Returns 1.0 if the fragment is in shadow, 0.0 if lit.
 float CalcShadow(vec4 posLS)
 {
+	if (posLS.w <= 0.0) return 0.0;
+
 	// Converting Homogenous coordinates to cartesian coordinates -> Perspective divide
 	// When we are using orthographic projection matrix for directional light, w is 1 but this is a general case for other lights as well
 	vec3 p = posLS.xyz / posLS.w;   
@@ -69,8 +88,10 @@ float CalcShadow(vec4 posLS)
 }
 
 // Percentage Closer Filtering: soft shadow edges, 9 shadow map samples per fragment
-float CalcShadowPCF(vec4 posLS)
+float CalcShadowPCF(vec4 posLS, float bias)
 {
+	if (posLS.w <= 0.0) return 0.0;                  // behind the light
+
 	vec3 p = posLS.xyz / posLS.w; // Same as above
 	p = p * 0.5 + 0.5;
 
@@ -90,7 +111,7 @@ float CalcShadowPCF(vec4 posLS)
 		{
 			float closest = texture(shadowMap, p.xy + vec2(x, y) * texelSize).r;
 			// Same thing as above
-			shadow += (p.z - 0.005 > closest) ? 1.0 : 0.0;
+			shadow += (p.z - bias > closest) ? 1.0 : 0.0;
 		}
 	}
 
@@ -98,8 +119,16 @@ float CalcShadowPCF(vec4 posLS)
 	return shadow / 9.0;
 }
 
+// TODO: Have a bool for 
 void main()
 {
-	float shadow = CalcShadowPCF(fragPosLightSpace);
-	FragColor = color * (1.0 - shadow);
+	vec3 N = normalize(worldNormal);
+	vec3 L = normalize(spotPos - worldPos);
+	float diffuse = max(dot(N, L), 0.0); // TODO: Why need diffuse lighting
+
+	float bias = max(0.005 * (1.0 - dot(N, L)), 0.0005); // TODO: Why this bias
+	float shadow = CalcShadowPCF(fragPosLightSpace, bias);
+	float light = SpotFactor() * Attenuation() * diffuse * (1.0 - shadow); // TODO: Explore this output how everything works together
+	FragColor = vec4(color.rgb * (0.1 + light), color.a);
+	//FragColor = color * (1.0 - shadow);
 }

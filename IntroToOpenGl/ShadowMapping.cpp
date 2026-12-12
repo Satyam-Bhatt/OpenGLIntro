@@ -6,7 +6,7 @@
 // The texture is pixelated - no mipmaps and nearrest filtering so that we can get exact values 
 // Then we write on that texture by binding the frame buffer and rendering each object from the perspective of the light
 // The shader that we use for this rendering only has the vertex shader and fragment is empty as we are just writing the depth value in this texture
-// When we render normally we read from the texture we just created. We check for each fragment if its in shadow by tallying with the depth texture. For this we convert the fragment from object space to light space and then map from 0-1 and then check if the z value of the position is more than the z value of the depth texture. If z of the position is more the value of depth texture then we return 0 else 1 telling us if its in shadow or not.
+// When we render normally we read from the texture we just created. We check for each fragment if its in shadow by tallying with the depth texture. For this we convert the fragment from object space to light space and then map from 0-1 and then check if the z value of the position is more than the z value of the depth texture. If z of the position is more the value of depth texture then we return 1 else 0 telling us if its in shadow or not.
 // =======================
 ShadowMapping ShadowMapping::instance;
 
@@ -46,6 +46,7 @@ void ShadowMapping::Start()
 
 	tex = TextureLoader("Images/WhiteCheck.png");
 
+	// TODO: Only keep single color shader - second one is hard to maintain also move the comments from texture shadow to color and remove texture shadow
 	shaders[0] = Shader("RenderSingleColor_Shadow.shader"); 
 	shaders[0].Use();
 	shaders[0].SetTexture("shadowMap", 0);
@@ -138,13 +139,16 @@ void ShadowMapping::ImGuiRender(GLFWwindow* window)
 
 	ImGui::Spacing();
 	ImGui::Text("SPOT");
-	ImGui::DragFloat("Spot Degree", &spotOuterDeg, 0.05f);
-	ImGui::DragFloat("Spot Degree IN", &spotInnerDeg, 0.05f);
+	ImGui::DragFloat("Spot Degree", &spotOuterDeg, 0.1f, 1.0f, 85.0f);
+	ImGui::DragFloat("Spot Degree IN", &spotInnerDeg, 0.1f, 0.0f, spotOuterDeg);
 	ImGui::DragFloat3("Spot Direction", &spotDir.x, 0.05f);
 	ImGui::DragFloat3("Spot Position", &spotPos.x, 0.05f);
+	ImGui::DragFloat("Spot Range", &spotRange, 0.1f, 1.0f, 100.0f);
+	ImGui::DragFloat("Radius", &radius, 0.05f);
 
 	ImGui::End();
 
+	// TODO: Have it only for directional light
 	ImGui::Begin("Shadow Map Debug");
 	ImGui::Image((ImTextureID)(intptr_t)depthTex.ID, ImVec2(256, 256), ImVec2(0, 1), ImVec2(1, 0));
 	ImGui::End();
@@ -182,11 +186,13 @@ void ShadowMapping::Render()
 		shaders[t.shaderToUse].SetMat4_Custom("projection", projection.m);
 		shaders[t.shaderToUse].SetVec4("color", t.color);
 		shaders[t.shaderToUse].SetMat4_Custom("lightSpace", lightSpace.m);
-		shaders[t.shaderToUse].SetVec3("spotPos", spotPos);
-		shaders[t.shaderToUse].SetVec3("spotDir", spotDir.Normalize());
-		shaders[t.shaderToUse].SetVec3("lightDir", lightDir.Normalize());
+		shaders[t.shaderToUse].SetVec3("spotPos", animatedSpotPos);
+		//shaders[t.shaderToUse].SetVec3("spotPos", spotPos);// TODO: Fix withbool
+		shaders[t.shaderToUse].SetVec3("spotDir", animatedSpotDir.Normalize());
+		//shaders[t.shaderToUse].SetVec3("spotDir", spotDir.Normalize()); // TODO: Fix with bool
 		shaders[t.shaderToUse].SetFloat("cosInner", cosInner);
 		shaders[t.shaderToUse].SetFloat("cosOuter", cosOuter);
+		shaders[t.shaderToUse].SetFloat("spotRange", spotRange);
 		if (t.shaderToUse == 1)
 		{
 			shaders[t.shaderToUse].SetVec4("tillingOffset", t.tillingAndOffset);
@@ -198,6 +204,12 @@ void ShadowMapping::Render()
 
 void ShadowMapping::RenderDepthMap()
 {
+	// Need to save it for anchoring as ImGui misbehaves
+	GLint prevViewport[4];
+	GLint prevFBO;
+	glGetIntegerv(GL_VIEWPORT, prevViewport);
+	glGetIntegerv(GL_FRAMEBUFFER_BINDING, &prevFBO);
+
 	// We want to render shadows around the camera and move with it
 	Vector3 target = cam.CameraPosition;
 	// - lightDir * renderArea moves it back so that we can gather objects in front of the light. for example lightDir is (-0.5f, -1.0f, -0.3f) and renderArea is 20 so the final position is -(-10.0f, -20.0f, -6.0f). The negative sign makes it positive pushing it back in the postive direction as we are looking from above to down below. Target is added just move it with the camera
@@ -220,6 +232,12 @@ void ShadowMapping::RenderDepthMap()
 	Vector3 up = fabs(d.y) > 0.99f ? Vector3(0, 0, 1) : Vector3(0, 1, 0); // TODO : WHat
 	// TODO: What is spotpos + d
 	lightView = Matrix4x4::CreateLookAtMatrix_LeftHanded(spotPos, spotPos + d, up);
+	// Rotate around
+	// TODO: Have a bool for both static and rotate
+	float t = (float)glfwGetTime();
+	animatedSpotPos =  Vector3(sinf(t) * radius, spotPos.y, cosf(t) * radius);
+	animatedSpotDir = -animatedSpotPos.Normalize();
+	lightView = Matrix4x4::CreateLookAtMatrix_LeftHanded(animatedSpotPos, Vector3(0,0,0), up);
 	// SPOT END //
 	
 	// We calculate the lightSpace as its one computation per draw call but if we do it on GPU it would happen on per vertex basis
@@ -263,8 +281,8 @@ void ShadowMapping::RenderDepthMap()
 		meshes[t.meshToUse].Draw();
 	}
 
-	glBindFramebuffer(GL_FRAMEBUFFER, 0);
-	glViewport(viewportData.leftPanel, 0, viewportData.width, viewportData.height);
+	glBindFramebuffer(GL_FRAMEBUFFER, prevFBO);
+	glViewport(prevViewport[0], prevViewport[1], prevViewport[2], prevViewport[3]);
 }
 
 void ShadowMapping::HandleInput(GLFWwindow* window)
@@ -341,6 +359,12 @@ void ShadowMapping::Exit()
 	leftRightBound = 20.0f;
 	nearClip = 1.0f;
 	farClip = 100.0f;
+
+	//SPOT
+	spotOuterDeg = 45; spotInnerDeg = 35;
+	spotDir = Vector3(0, -1, 0.1f);
+	spotPos = Vector3(0, 6, 0);
+	spotRange = 15.0f;
 }
 
 ShadowMapping* ShadowMapping::GetInstance()

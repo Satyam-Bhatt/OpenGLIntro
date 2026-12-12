@@ -64,8 +64,12 @@ private:
 
 	// SPOT
 	float spotOuterDeg = 45;
-	float spotInnerDeg = 45;
+	float spotInnerDeg = 35;
+	float spotRange = 15.0f;
 	Vector3 spotDir = Vector3(0, -1, 0.1);
 	Vector3 spotPos = Vector3(0, 6, 0);
+	float radius = 10;
+	Vector3 animatedSpotPos;
+	Vector3 animatedSpotDir;
 };
 
