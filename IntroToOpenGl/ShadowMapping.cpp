@@ -47,14 +47,9 @@ void ShadowMapping::Start()
 	tex = TextureLoader("Images/WhiteCheck.png");
 
 	// TODO: Only keep single color shader - second one is hard to maintain also move the comments from texture shadow to color and remove texture shadow
-	shaders[0] = Shader("RenderSingleColor_Shadow.shader"); 
-	shaders[0].Use();
-	shaders[0].SetTexture("shadowMap", 0);
-
-	shaders[1] = Shader("RenderTexture_Shadow.shader");
-	shaders[1].Use();
-	shaders[1].SetTexture("shadowMap", 0);
-	shaders[1].SetTexture("myTexture", 1);
+	shader = Shader("RenderSingleColor_Shadow.shader");
+	shader.Use();
+	shader.SetTexture("shadowMap", 0);
 
 	meshes[0] = Cube();
 	meshes[1] = Sphere();
@@ -79,7 +74,6 @@ void ShadowMapping::AddCubeTransform()
 	t.scale = Vector3(50, 1, 50);
 	t.color = Vector4(1, 1, 1, 1);
 	t.meshToUse = 0;
-	t.shaderToUse = 0;
 	t.tillingAndOffset = Vector4(10, 10, 0, 0);
 
 	transforms.push_back(t);
@@ -93,15 +87,13 @@ void ShadowMapping::AddSphereTransform()
 	t.scale = Vector3(1, 1, 1);
 	t.color = Vector4(1, 0, 0, 1);
 	t.meshToUse = 1;
-	t.shaderToUse = 0;
 	t.tillingAndOffset = Vector4(1, 1, 0, 0);
 
 	transforms.push_back(t);
 }
 
 void ShadowMapping::Update()
-{
-}
+{}
 
 void ShadowMapping::ImGuiRender(GLFWwindow* window)
 {
@@ -129,7 +121,7 @@ void ShadowMapping::ImGuiRender(GLFWwindow* window)
 	ImGui::SameLine();
 	ImGui::SetNextItemWidth(75);
 	ImGui::DragFloat("Box Size", &leftRightBound, 0.05f, 1.0f, 200.0f);
-	
+
 	float clip[2] = { nearClip, farClip };
 	if (ImGui::DragFloat2("Near / Far Clip", clip, 0.1f, 0.01f, 500.0f))
 	{
@@ -180,23 +172,19 @@ void ShadowMapping::Render()
 		model = Matrix4x4::Rotation(model, Vector3(0, 0, 1), t.rotation.z * (PI / 180));
 		model = Matrix4x4::Scale(model, t.scale);
 
-		shaders[t.shaderToUse].Use();
-		shaders[t.shaderToUse].SetMat4_Custom("model", model.m);
-		shaders[t.shaderToUse].SetMat4_Custom("view", view.m);
-		shaders[t.shaderToUse].SetMat4_Custom("projection", projection.m);
-		shaders[t.shaderToUse].SetVec4("color", t.color);
-		shaders[t.shaderToUse].SetMat4_Custom("lightSpace", lightSpace.m);
-		shaders[t.shaderToUse].SetVec3("spotPos", animatedSpotPos);
-		//shaders[t.shaderToUse].SetVec3("spotPos", spotPos);// TODO: Fix withbool
-		shaders[t.shaderToUse].SetVec3("spotDir", animatedSpotDir.Normalize());
-		//shaders[t.shaderToUse].SetVec3("spotDir", spotDir.Normalize()); // TODO: Fix with bool
-		shaders[t.shaderToUse].SetFloat("cosInner", cosInner);
-		shaders[t.shaderToUse].SetFloat("cosOuter", cosOuter);
-		shaders[t.shaderToUse].SetFloat("spotRange", spotRange);
-		if (t.shaderToUse == 1)
-		{
-			shaders[t.shaderToUse].SetVec4("tillingOffset", t.tillingAndOffset);
-		}
+		shader.Use();
+		shader.SetMat4_Custom("model", model.m);
+		shader.SetMat4_Custom("view", view.m);
+		shader.SetMat4_Custom("projection", projection.m);
+		shader.SetVec4("color", t.color);
+		shader.SetMat4_Custom("lightSpace", lightSpace.m);
+		shader.SetVec3("spotPos", animatedSpotPos);
+		//shader.SetVec3("spotPos", spotPos);// TODO: Fix withbool
+		shader.SetVec3("spotDir", animatedSpotDir.Normalize());
+		//shader.SetVec3("spotDir", spotDir.Normalize()); // TODO: Fix with bool
+		shader.SetFloat("cosInner", cosInner);
+		shader.SetFloat("cosOuter", cosOuter);
+		shader.SetFloat("spotRange", spotRange);
 
 		meshes[t.meshToUse].Draw();
 	}
@@ -221,7 +209,7 @@ void ShadowMapping::RenderDepthMap()
 	// Creates an orthographic view of the scene being rendered throught the light. As we are applying directional light we use ortho graphic projection because all objects recieve same amount of light hence should cast some shadows.
 	// We can change the bounds here to decide what gets shadows and what doesn't. This also decides how far the objects get shadow
 	// We use orthographic projection as in directional light all the light rays are parallel to each other.
-	lightProj = Matrix4x4::CreateProjectionMatrixSymmetric_ORTHO_LeftHanded(leftRightBound, leftRightBound, nearClip, farClip); 
+	lightProj = Matrix4x4::CreateProjectionMatrixSymmetric_ORTHO_LeftHanded(leftRightBound, leftRightBound, nearClip, farClip);
 
 	//SPOT
 	float fov = spotOuterDeg * 2.0f * (PI / 180.0f);
@@ -235,11 +223,11 @@ void ShadowMapping::RenderDepthMap()
 	// Rotate around
 	// TODO: Have a bool for both static and rotate
 	float t = (float)glfwGetTime();
-	animatedSpotPos =  Vector3(sinf(t) * radius, spotPos.y, cosf(t) * radius);
+	animatedSpotPos = Vector3(sinf(t) * radius, spotPos.y, cosf(t) * radius);
 	animatedSpotDir = -animatedSpotPos.Normalize();
-	lightView = Matrix4x4::CreateLookAtMatrix_LeftHanded(animatedSpotPos, Vector3(0,0,0), up);
+	lightView = Matrix4x4::CreateLookAtMatrix_LeftHanded(animatedSpotPos, Vector3(0, 0, 0), up);
 	// SPOT END //
-	
+
 	// We calculate the lightSpace as its one computation per draw call but if we do it on GPU it would happen on per vertex basis
 	lightSpace = lightProj * lightView;
 
@@ -316,15 +304,13 @@ void ShadowMapping::OnMouseMove(float xOffset, float yOffset, float xPos, float 
 }
 
 void ShadowMapping::OnScroll(float xOffset, float yOffset)
-{
-}
+{}
 
 void ShadowMapping::Exit()
 {
 	glDisable(GL_DEPTH_TEST);
 
-	for (Shader& s : shaders)
-		s.Dispose();
+	shader.Dispose();
 
 	for (Mesh& m : meshes)
 		m.CleanUp();
@@ -337,7 +323,7 @@ void ShadowMapping::Exit()
 	if (depthFBO != 0)
 	{
 		glDeleteFramebuffers(1, &depthFBO);
-		depthFBO = 0; 
+		depthFBO = 0;
 	}
 
 	transforms.clear();

@@ -8,7 +8,6 @@ class ShadowMapping : public TestScene_Main
 		Vector3 rotation;
 		Vector3 scale;
 		Vector4 color;
-		int shaderToUse;
 		int meshToUse;
 		Vector4 tillingAndOffset;
 	};
@@ -36,7 +35,7 @@ private:
 
 	Camera cam;
 
-	Shader shaders[2];
+	Shader shader;
 	Mesh meshes[2];
 
 	TextureLoader tex;
