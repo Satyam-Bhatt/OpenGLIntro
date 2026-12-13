@@ -40,11 +40,13 @@ out vec4 FragColor;
 uniform vec4 color;
 uniform sampler2D shadowMap;
 
+uniform vec3 lightDir;
 uniform vec3 spotPos;
 uniform vec3 spotDir;
 uniform float cosInner;
 uniform float cosOuter;
 uniform float spotRange; 
+uniform int lightType;
 
 // TODO: How this works
 float SpotFactor()
@@ -123,12 +125,19 @@ float CalcShadowPCF(vec4 posLS, float bias)
 void main()
 {
 	vec3 N = normalize(worldNormal);
-	vec3 L = normalize(spotPos - worldPos);
+	vec3 L = normalize(-lightDir);;
+	if(lightType == 0)
+		 L = normalize(-lightDir);
+	else
+		L = normalize(spotPos - worldPos);
+
 	float diffuse = max(dot(N, L), 0.0); // TODO: Why need diffuse lighting
 
 	float bias = max(0.005 * (1.0 - dot(N, L)), 0.0005); // TODO: Why this bias
 	float shadow = CalcShadowPCF(fragPosLightSpace, bias);
-	float light = SpotFactor() * Attenuation() * diffuse * (1.0 - shadow); // TODO: Explore this output how everything works together
-	FragColor = vec4(color.rgb * (0.1 + light), color.a);
-	//FragColor = color * (1.0 - shadow);
+
+	float light = 0;
+	if(lightType == 0) light = diffuse * (1.0 - shadow);  // TODO: Explore this output how everything works together
+	else light = SpotFactor() * Attenuation() * diffuse * (1.0 - shadow);  // TODO: Explore this output how everything works together
+ 	FragColor = vec4(color.rgb * (0.1 + light), color.a);
 }

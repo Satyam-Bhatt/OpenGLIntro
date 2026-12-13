@@ -46,7 +46,6 @@ void ShadowMapping::Start()
 
 	tex = TextureLoader("Images/WhiteCheck.png");
 
-	// TODO: Only keep single color shader - second one is hard to maintain also move the comments from texture shadow to color and remove texture shadow
 	shader = Shader("RenderSingleColor_Shadow.shader");
 	shader.Use();
 	shader.SetTexture("shadowMap", 0);
@@ -113,14 +112,42 @@ void ShadowMapping::ImGuiRender(GLFWwindow* window)
 	ImGui::Text("Hold RMB and use WASDQE to move around the scene");
 	ImGui::Separator();
 
-	ImGui::Text("Light Settings");
-	ImGui::DragFloat3("Light Direction", &lightDir.x, 0.005f);
+	for (int i = 0; i < sizeof(lightLabels) / sizeof(lightLabels[0]); i++)
+	{
+		ImGui::SameLine();
+		ImGui::RadioButton(lightLabels[i].c_str(), &lightType, i);
+	}
 
-	ImGui::SetNextItemWidth(75);
-	ImGui::DragFloat("Distance", &renderArea, 0.05f, 1.0f, 200.0f);
-	ImGui::SameLine();
-	ImGui::SetNextItemWidth(75);
-	ImGui::DragFloat("Box Size", &leftRightBound, 0.05f, 1.0f, 200.0f);
+	if (lightType == 0)
+	{
+		ImGui::Text("Directional Light Settings");
+		ImGui::DragFloat3("Light Direction", &lightDir.x, 0.005f);
+
+		ImGui::SetNextItemWidth(75);
+		ImGui::DragFloat("Distance", &renderArea, 0.05f, 1.0f, 200.0f);
+		ImGui::SameLine();
+		ImGui::SetNextItemWidth(75);
+		ImGui::DragFloat("Box Size", &leftRightBound, 0.05f, 1.0f, 200.0f);
+	}
+	else
+	{
+		ImGui::Text("Spot Light Settings");
+		ImGui::Checkbox("Rotate Spot Light", &rotateSpotlight);
+		if(!rotateSpotlight)
+		{ 
+			ImGui::DragFloat3("Spot Direction", &spotDir.x, 0.05f);
+			ImGui::DragFloat3("Spot Position", &spotPos.x, 0.05f);
+		
+		}
+		ImGui::SetNextItemWidth(75);
+		ImGui::DragFloat("Spot Degree", &spotOuterDeg, 0.1f, 1.0f, 85.0f);
+		ImGui::SameLine();
+		ImGui::SetNextItemWidth(75);
+		ImGui::DragFloat("Spot Degree IN", &spotInnerDeg, 0.1f, 0.0f, spotOuterDeg);
+		ImGui::SameLine();
+		ImGui::SetNextItemWidth(75);
+		ImGui::DragFloat("Spot Range", &spotRange, 0.1f, 1.0f, 100.0f);
+	}
 
 	float clip[2] = { nearClip, farClip };
 	if (ImGui::DragFloat2("Near / Far Clip", clip, 0.1f, 0.01f, 500.0f))
@@ -129,21 +156,15 @@ void ShadowMapping::ImGuiRender(GLFWwindow* window)
 		farClip = clip[1];
 	}
 
-	ImGui::Spacing();
-	ImGui::Text("SPOT");
-	ImGui::DragFloat("Spot Degree", &spotOuterDeg, 0.1f, 1.0f, 85.0f);
-	ImGui::DragFloat("Spot Degree IN", &spotInnerDeg, 0.1f, 0.0f, spotOuterDeg);
-	ImGui::DragFloat3("Spot Direction", &spotDir.x, 0.05f);
-	ImGui::DragFloat3("Spot Position", &spotPos.x, 0.05f);
-	ImGui::DragFloat("Spot Range", &spotRange, 0.1f, 1.0f, 100.0f);
-	ImGui::DragFloat("Radius", &radius, 0.05f);
 
 	ImGui::End();
 
-	// TODO: Have it only for directional light
-	ImGui::Begin("Shadow Map Debug");
-	ImGui::Image((ImTextureID)(intptr_t)depthTex.ID, ImVec2(256, 256), ImVec2(0, 1), ImVec2(1, 0));
-	ImGui::End();
+	if(lightType == 0)
+	{ 
+		ImGui::Begin("Shadow Map Debug");
+		ImGui::Image((ImTextureID)(intptr_t)depthTex.ID, ImVec2(256, 256), ImVec2(0, 1), ImVec2(1, 0));
+		ImGui::End();
+	}
 }
 
 void ShadowMapping::Render()
@@ -178,13 +199,21 @@ void ShadowMapping::Render()
 		shader.SetMat4_Custom("projection", projection.m);
 		shader.SetVec4("color", t.color);
 		shader.SetMat4_Custom("lightSpace", lightSpace.m);
-		shader.SetVec3("spotPos", animatedSpotPos);
-		//shader.SetVec3("spotPos", spotPos);// TODO: Fix withbool
-		shader.SetVec3("spotDir", animatedSpotDir.Normalize());
-		//shader.SetVec3("spotDir", spotDir.Normalize()); // TODO: Fix with bool
+		shader.SetVec3("lightDir", lightDir);
+		if (rotateSpotlight)
+		{
+			shader.SetVec3("spotPos", animatedSpotPos);
+			shader.SetVec3("spotDir", animatedSpotDir.Normalize());
+		}
+		else
+		{
+			shader.SetVec3("spotPos", spotPos);// TODO: Fix withbool
+			shader.SetVec3("spotDir", spotDir.Normalize()); // TODO: Fix with bool
+		}
 		shader.SetFloat("cosInner", cosInner);
 		shader.SetFloat("cosOuter", cosOuter);
 		shader.SetFloat("spotRange", spotRange);
+		shader.SetInt("lightType", lightType);
 
 		meshes[t.meshToUse].Draw();
 	}
@@ -198,35 +227,44 @@ void ShadowMapping::RenderDepthMap()
 	glGetIntegerv(GL_VIEWPORT, prevViewport);
 	glGetIntegerv(GL_FRAMEBUFFER_BINDING, &prevFBO);
 
-	// We want to render shadows around the camera and move with it
-	Vector3 target = cam.CameraPosition;
-	// - lightDir * renderArea moves it back so that we can gather objects in front of the light. for example lightDir is (-0.5f, -1.0f, -0.3f) and renderArea is 20 so the final position is -(-10.0f, -20.0f, -6.0f). The negative sign makes it positive pushing it back in the postive direction as we are looking from above to down below. Target is added just move it with the camera
-	lightPos = target - lightDir.Normalize() * renderArea;
-	// Basically a view matrix from the position of the light. Moves everything from world space to light space. Light is pointing towards the camera but the shadow changes as the light direction changes
-	// TODO: Create an offset around the camera. So that we don't get a lot that is behind the camera
-	lightView = Matrix4x4::CreateLookAtMatrix_LeftHanded(lightPos, target, Vector3(0, 1, 0));
+	if (lightType == 0) // DIRECTIONAL
+	{
+		// We want to render shadows around the camera and move with it
+		Vector3 target = cam.CameraPosition;
+		// - lightDir * renderArea moves it back so that we can gather objects in front of the light. for example lightDir is (-0.5f, -1.0f, -0.3f) and renderArea is 20 so the final position is -(-10.0f, -20.0f, -6.0f). The negative sign makes it positive pushing it back in the postive direction as we are looking from above to down below. Target is added just move it with the camera
+		lightPos = target - lightDir.Normalize() * renderArea;
+		// Basically a view matrix from the position of the light. Moves everything from world space to light space. Light is pointing towards the camera but the shadow changes as the light direction changes
+		// TODO: Create an offset around the camera. So that we don't get a lot that is behind the camera
+		lightView = Matrix4x4::CreateLookAtMatrix_LeftHanded(lightPos, target, Vector3(0, 1, 0));
 
-	// Creates an orthographic view of the scene being rendered throught the light. As we are applying directional light we use ortho graphic projection because all objects recieve same amount of light hence should cast some shadows.
-	// We can change the bounds here to decide what gets shadows and what doesn't. This also decides how far the objects get shadow
-	// We use orthographic projection as in directional light all the light rays are parallel to each other.
-	lightProj = Matrix4x4::CreateProjectionMatrixSymmetric_ORTHO_LeftHanded(leftRightBound, leftRightBound, nearClip, farClip);
+		// Creates an orthographic view of the scene being rendered throught the light. As we are applying directional light we use ortho graphic projection because all objects recieve same amount of light hence should cast some shadows.
+		// We can change the bounds here to decide what gets shadows and what doesn't. This also decides how far the objects get shadow
+		// We use orthographic projection as in directional light all the light rays are parallel to each other.
+		lightProj = Matrix4x4::CreateProjectionMatrixSymmetric_ORTHO_LeftHanded(leftRightBound, leftRightBound, nearClip, farClip);
 
-	//SPOT
-	float fov = spotOuterDeg * 2.0f * (PI / 180.0f);
-	// It is used to write on a square texture that is why the height and width is similar to that texture
-	lightProj = Matrix4x4::CreateProjectionMatrix_FOV_LeftHanded(fov, (float)SHADOW_W, (float)SHADOW_H, nearClip, farClip);
-
-	Vector3 d = spotDir.Normalize();
-	Vector3 up = fabs(d.y) > 0.99f ? Vector3(0, 0, 1) : Vector3(0, 1, 0); // TODO : WHat
-	// TODO: What is spotpos + d
-	lightView = Matrix4x4::CreateLookAtMatrix_LeftHanded(spotPos, spotPos + d, up);
-	// Rotate around
-	// TODO: Have a bool for both static and rotate
-	float t = (float)glfwGetTime();
-	animatedSpotPos = Vector3(sinf(t) * radius, spotPos.y, cosf(t) * radius);
-	animatedSpotDir = -animatedSpotPos.Normalize();
-	lightView = Matrix4x4::CreateLookAtMatrix_LeftHanded(animatedSpotPos, Vector3(0, 0, 0), up);
-	// SPOT END //
+	}
+	else // SPOT
+	{
+		Vector3 d = spotDir.Normalize();
+		Vector3 up = fabs(d.y) > 0.99f ? Vector3(0, 0, 1) : Vector3(0, 1, 0); // TODO : WHat
+		// Rotate around
+		// TODO: Have a bool for both static and rotate
+		if (rotateSpotlight)
+		{
+			float t = (float)glfwGetTime();
+			animatedSpotPos = Vector3(sinf(t) * radius, spotPos.y, cosf(t) * radius);
+			animatedSpotDir = -animatedSpotPos.Normalize();
+			lightView = Matrix4x4::CreateLookAtMatrix_LeftHanded(animatedSpotPos, Vector3(0, 0, 0), up);
+		}
+		else
+		{
+			float fov = spotOuterDeg * 2.0f * (PI / 180.0f);
+			// It is used to write on a square texture that is why the height and width is similar to that texture
+			lightProj = Matrix4x4::CreateProjectionMatrix_FOV_LeftHanded(fov, (float)SHADOW_W, (float)SHADOW_H, nearClip, farClip);
+			// TODO: What is spotpos + d
+			lightView = Matrix4x4::CreateLookAtMatrix_LeftHanded(spotPos, spotPos + d, up);
+		}
+	}
 
 	// We calculate the lightSpace as its one computation per draw call but if we do it on GPU it would happen on per vertex basis
 	lightSpace = lightProj * lightView;

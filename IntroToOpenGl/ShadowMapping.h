@@ -48,6 +48,8 @@ private:
 
 	int token = 0;
 
+	std::string lightLabels[2] = { "Directional Light", "Spot Light" };
+	int lightType = 0;
 
 	//Shadow 
 	TextureLoader depthTex;
@@ -64,11 +66,12 @@ private:
 	// SPOT
 	float spotOuterDeg = 45;
 	float spotInnerDeg = 35;
-	float spotRange = 15.0f;
+	float spotRange = 45.0f;
 	Vector3 spotDir = Vector3(0, -1, 0.1);
 	Vector3 spotPos = Vector3(0, 6, 0);
 	float radius = 10;
 	Vector3 animatedSpotPos;
 	Vector3 animatedSpotDir;
+	bool rotateSpotlight = true;
 };
 
