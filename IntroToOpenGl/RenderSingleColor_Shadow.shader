@@ -48,7 +48,9 @@ uniform float cosOuter;
 uniform float spotRange; 
 uniform int lightType;
 
-// TODO: How this works
+// Get the direction to each fragment from the spotlight
+// As these are normalized we get a value between -1 and 1 referring to cos(theta) as A.B = ||A|| ||B|| cos(theta) -> here ||A|| = ||B|| = 1 so A.B = cos(theta)
+// Now we use smoothstep to determine if the an area gets light or not depending on the fov, also smoothstep smooths the transition from full light to no light.
 float SpotFactor()
 {
 	vec3 toFrag = normalize(worldPos - spotPos);
@@ -60,7 +62,7 @@ float SpotFactor()
 float Attenuation()
 {
 	float dist = length(worldPos - spotPos);
-	float a = clamp(1.0 - dist / spotRange, 0.0, 1.0);
+	float a = clamp(1.0 - (dist / spotRange), 0.0, 1.0);
 	return a * a;          // squared so it eases out instead of fading linearly
 }
 

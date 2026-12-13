@@ -171,7 +171,7 @@ void ShadowMapping::Render()
 {
 	RenderDepthMap();
 
-	// Why 2 are needed???
+	// TODO: Why 2 are needed???
 	float cosOuter = cosf(spotOuterDeg * (PI / 180.0f));
 	float cosInner = cosf(spotInnerDeg * (PI / 180.0f));
 
@@ -207,8 +207,8 @@ void ShadowMapping::Render()
 		}
 		else
 		{
-			shader.SetVec3("spotPos", spotPos);// TODO: Fix withbool
-			shader.SetVec3("spotDir", spotDir.Normalize()); // TODO: Fix with bool
+			shader.SetVec3("spotPos", spotPos);
+			shader.SetVec3("spotDir", spotDir.Normalize());
 		}
 		shader.SetFloat("cosInner", cosInner);
 		shader.SetFloat("cosOuter", cosOuter);
@@ -248,7 +248,6 @@ void ShadowMapping::RenderDepthMap()
 		Vector3 d = spotDir.Normalize();
 		Vector3 up = fabs(d.y) > 0.99f ? Vector3(0, 0, 1) : Vector3(0, 1, 0); // TODO : WHat
 		// Rotate around
-		// TODO: Have a bool for both static and rotate
 		if (rotateSpotlight)
 		{
 			float t = (float)glfwGetTime();
