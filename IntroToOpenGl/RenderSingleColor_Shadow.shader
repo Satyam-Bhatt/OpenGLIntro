@@ -58,7 +58,9 @@ float SpotFactor()
 	return smoothstep(cosOuter, cosInner, cosTheta); // 0 outside, 1 in the core, soft in between
 }
 
-// TODO: How this works
+// After we get the length of how far is our spotlight from the pixel position in worlspace
+// We divide it by max distance we want the spotlight to have. This makes the range go from 0-1
+// We subtract from 1 as we want to reverse the range - when distance is smallest then highest strength that is one and when it is more or equal to the range then 0 or negative value (clamped)
 float Attenuation()
 {
 	float dist = length(worldPos - spotPos);
@@ -94,7 +96,7 @@ float CalcShadow(vec4 posLS)
 // Percentage Closer Filtering: soft shadow edges, 9 shadow map samples per fragment
 float CalcShadowPCF(vec4 posLS, float bias)
 {
-	if (posLS.w <= 0.0) return 0.0;                  // behind the light
+	if (posLS.w <= 0.0) return 0.0;               
 
 	vec3 p = posLS.xyz / posLS.w; // Same as above
 	p = p * 0.5 + 0.5;
@@ -123,23 +125,31 @@ float CalcShadowPCF(vec4 posLS, float bias)
 	return shadow / 9.0;
 }
 
-// TODO: Have a bool for 
 void main()
 {
 	vec3 N = normalize(worldNormal);
-	vec3 L = normalize(-lightDir);;
-	if(lightType == 0)
+	vec3 L;
+	if(lightType == 0) // Directional
 		 L = normalize(-lightDir);
-	else
+	else // Spotlight
 		L = normalize(spotPos - worldPos);
 
-	float diffuse = max(dot(N, L), 0.0); // TODO: Why need diffuse lighting
+	// Diffuse light for showing light impact
+	float diffuse = max(dot(N, L), 0.0); 
 
-	float bias = max(0.005 * (1.0 - dot(N, L)), 0.0005); // TODO: Why this bias
+	// Change of bias as per the angle of the light. Less bias when head on as depth barely changes. More bias on grazing angles as depth changes a lot across one texel
+	// as N and L are normalized dot gives us the angle between them
+	// Surface orientation	      dot(N, L)	  1 - dot	bias
+	// Facing the light head-on	  1.0	      0.0	    0.0005 (the floor)
+	// 60° tilted	              0.5	      0.5	    0.0025
+	// Nearly edge-on			 ~0.0		  ~1.0		0.005
+	float bias = max(0.005 * (1.0 - dot(N, L)), 0.0005); 
 	float shadow = CalcShadowPCF(fragPosLightSpace, bias);
 
 	float light = 0;
-	if(lightType == 0) light = diffuse * (1.0 - shadow);  // TODO: Explore this output how everything works together
-	else light = SpotFactor() * Attenuation() * diffuse * (1.0 - shadow);  // TODO: Explore this output how everything works together
+	if(lightType == 0) light = diffuse * (1.0 - shadow); 
+	// Spot Factor gives is the circle/cone type affect
+	// Attenuation just controls the strength
+	else light = SpotFactor() * Attenuation() * diffuse * (1.0 - shadow); 
  	FragColor = vec4(color.rgb * (0.1 + light), color.a);
 }
