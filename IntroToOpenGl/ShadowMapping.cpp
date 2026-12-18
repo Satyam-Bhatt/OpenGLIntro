@@ -171,7 +171,7 @@ void ShadowMapping::Render()
 {
 	RenderDepthMap();
 
-	// TODO: Why 2 are needed???
+	// These 2 values help us in smoothing out cone edges as we put them in smoothstep
 	float cosOuter = cosf(spotOuterDeg * (PI / 180.0f));
 	float cosInner = cosf(spotInnerDeg * (PI / 180.0f));
 
