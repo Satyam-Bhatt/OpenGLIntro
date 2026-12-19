@@ -246,21 +246,28 @@ void ShadowMapping::RenderDepthMap()
 	else // SPOT
 	{
 		Vector3 d = spotDir.Normalize();
-		Vector3 up = fabs(d.y) > 0.99f ? Vector3(0, 0, 1) : Vector3(0, 1, 0); // TODO : WHat
+		// right = cross(up, forward)
+		// if up and forward are 0 then cross product is 0 and we don't want that as then everything becomes NaN
+		// this only happens when the light points straight up or down and this prevents that
+		// if d.y > 0.99 means its nearly vertical in that case we change the up otherwise its (0,1,0)
+		Vector3 up = fabs(d.y) > 0.99f ? Vector3(0, 0, 1) : Vector3(0, 1, 0); 
 		// Rotate around
+		float fov = spotOuterDeg * 2.0f * (PI / 180.0f);
+		// It is used to write on a square texture that is why the height and width is similar to that texture
+		lightProj = Matrix4x4::CreateProjectionMatrix_FOV_LeftHanded(fov, (float)SHADOW_W, (float)SHADOW_H, nearClip, farClip);
 		if (rotateSpotlight)
 		{
 			float t = (float)glfwGetTime();
 			animatedSpotPos = Vector3(sinf(t) * radius, spotPos.y, cosf(t) * radius);
 			animatedSpotDir = -animatedSpotPos.Normalize();
+			up = fabs(animatedSpotDir.y) > 0.99f ? Vector3(0, 0, 1) : Vector3(0, 1, 0);
 			lightView = Matrix4x4::CreateLookAtMatrix_LeftHanded(animatedSpotPos, Vector3(0, 0, 0), up);
 		}
 		else
 		{
-			float fov = spotOuterDeg * 2.0f * (PI / 180.0f);
-			// It is used to write on a square texture that is why the height and width is similar to that texture
-			lightProj = Matrix4x4::CreateProjectionMatrix_FOV_LeftHanded(fov, (float)SHADOW_W, (float)SHADOW_H, nearClip, farClip);
-			// TODO: What is spotpos + d
+			// https://www.desmos.com/calculator/nqne6pphrv
+			// We are just moving the target direction as our spot position and direction changes
+			// Its normal vector addition where 2 vectors when added means stacking one over the head of the other the above link shows that only
 			lightView = Matrix4x4::CreateLookAtMatrix_LeftHanded(spotPos, spotPos + d, up);
 		}
 	}
