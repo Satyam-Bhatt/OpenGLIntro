@@ -280,6 +280,9 @@ namespace Vector {
 			return !(*this == other);
 		}
 
+		static Vector3 One() { return Vector3(1.0f, 1.0f, 1.0f); }
+		static Vector3 Zero() { return Vector3(0.0f, 0.0f, 0.0f); }
+
 		// Dot product
 		float Dot(const Vector3& other) const {
 			return x * other.x + y * other.y + z * other.z;

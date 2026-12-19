@@ -60,9 +60,9 @@ void ShadowMapping::Start()
 
 	// When window is resized recalculate the projection matrix and also setup the Frame Buffer Object
 	token = onWindowResize.subscribe([&](int width, int height, int leftPanel)
-		{
-			projection = Matrix4x4::CreateProjectionMatrix_FOV_LeftHanded(45.0f * (PI / 180), (float)viewportData.width, (float)viewportData.height, 0.1f, 100.0f);
-		});
+	{
+		projection = Matrix4x4::CreateProjectionMatrix_FOV_LeftHanded(45.0f * (PI / 180), (float)viewportData.width, (float)viewportData.height, 0.1f, 100.0f);
+	});
 }
 
 void ShadowMapping::AddCubeTransform()
@@ -82,8 +82,8 @@ void ShadowMapping::AddSphereTransform()
 {
 	Transform t;
 	t.position = Vector3(0, 0, 0);
-	t.rotation = Vector3(0, 0, 0);
-	t.scale = Vector3(1, 1, 1);
+	t.rotation = spherePosition;
+	t.scale = sphereScale;
 	t.color = Vector4(1, 0, 0, 1);
 	t.meshToUse = 1;
 	t.tillingAndOffset = Vector4(1, 1, 0, 0);
@@ -92,7 +92,10 @@ void ShadowMapping::AddSphereTransform()
 }
 
 void ShadowMapping::Update()
-{}
+{
+	transforms[1].position = spherePosition;
+	transforms[1].scale = sphereScale;
+}
 
 void ShadowMapping::ImGuiRender(GLFWwindow* window)
 {
@@ -110,6 +113,9 @@ void ShadowMapping::ImGuiRender(GLFWwindow* window)
 
 	ImGui::Text("Welcome to my leap to shadow mapping");
 	ImGui::Text("Hold RMB and use WASDQE to move around the scene");
+	ImGui::DragFloat3("Position", &spherePosition.x, 0.05f);
+	ImGui::SameLine();
+	ImGui::DragFloat3("Scale", &sphereScale.x, 0.05f);
 	ImGui::Separator();
 
 	for (int i = 0; i < sizeof(lightLabels) / sizeof(lightLabels[0]); i++)

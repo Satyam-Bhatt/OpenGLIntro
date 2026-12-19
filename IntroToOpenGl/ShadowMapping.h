@@ -51,6 +51,9 @@ private:
 	std::string lightLabels[2] = { "Directional Light", "Spot Light" };
 	int lightType = 0;
 
+	Vector3 spherePosition = Vector3(0,0,0);
+	Vector3 sphereScale = Vector3::One();
+
 	//Shadow 
 	TextureLoader depthTex;
 	GLuint depthFBO = 0;
