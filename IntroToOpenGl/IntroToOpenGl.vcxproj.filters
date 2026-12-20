@@ -85,6 +85,9 @@
     <Filter Include="Source Files\MazeGame">
       <UniqueIdentifier>{f552fa7e-4ae1-4081-82d9-7a655716d87f}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Source Files\Color">
+      <UniqueIdentifier>{a26d2819-8826-4c6f-b521-f49333617a38}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="main.cpp">
@@ -281,6 +284,9 @@
     </ClCompile>
     <ClCompile Include="ShadowMapping.cpp">
       <Filter>Source Files\TestScenes</Filter>
+    </ClCompile>
+    <ClCompile Include="ColorMain.cpp">
+      <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -487,6 +493,9 @@
     </ClInclude>
     <ClInclude Include="ShadowMapping.h">
       <Filter>Header Files\TestScenes</Filter>
+    </ClInclude>
+    <ClInclude Include="ColorMain.h">
+      <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
