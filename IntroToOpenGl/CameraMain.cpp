@@ -6,6 +6,7 @@
 // We can't do much in Dharmashala
 // Second busy day
 // More busy day
+// A bit more chill one day before marathon
 
 CameraMain* CameraMain::instance = nullptr;
 
